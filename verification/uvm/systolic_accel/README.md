@@ -21,3 +21,16 @@ make cov_merge cov_report
 ```
 
 Requires Cadence Xcelium with UVM support. IMC is required for coverage merge/report targets.
+
+
+## Reference regression evidence
+
+The following screenshots are retained as reference artifacts from the standalone systolic-accelerator UVM run. They document that accelerator environment only; they are not results for the PicoRV32/APB SoC and have not been rerun in this destination repository.
+
+- Regression summary: ![Accelerator regression](../../../documentation/uvm/systolic_accel/accel_regression.png)
+- Scoreboard summary: ![Accelerator scoreboard](../../../documentation/uvm/systolic_accel/accel_scoreboard_summary.png)
+- Assertions: ![Accelerator assertions](../../../documentation/uvm/systolic_accel/accel_assertions.png)
+- Bug injection: ![Accelerator bug injection](../../../documentation/uvm/systolic_accel/accel_bug_injection.png)
+- K × clear coverage: ![K x clear coverage](../../../documentation/uvm/systolic_accel/accel_cov_k_x_clear.png)
+- Product coverage: ![Product coverage](../../../documentation/uvm/systolic_accel/accel_cov_products.png)
+- Result coverage: ![Result coverage](../../../documentation/uvm/systolic_accel/accel_cov_results.png)
