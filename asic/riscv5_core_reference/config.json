@@ -1,0 +1,15 @@
+{
+    "DESIGN_NAME": "riscv_cpu",
+    "VERILOG_FILES": [
+        "dir::../../rtl/cores/riscv5/riscv_cpu.v",
+        "dir::../../rtl/cores/riscv5/components/*.v"
+    ],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 50,
+    "PNR_SDC_FILE": "dir::constraints.sdc",
+    "SIGNOFF_SDC_FILE": "dir::constraints.sdc",
+    "FP_CORE_UTIL": 40,
+    "PL_TARGET_DENSITY_PCT": 50,
+    "RUN_POST_GRT_DESIGN_REPAIR": true,
+    "RUN_POST_GRT_RESIZER_TIMING": true
+}
