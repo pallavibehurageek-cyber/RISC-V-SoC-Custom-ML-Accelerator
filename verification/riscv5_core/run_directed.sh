@@ -10,7 +10,7 @@ WORK="$HERE/work/directed"
 mkdir -p "$WORK"
 cp "$HERE/programs/rv32i_test/rv32i_test.hex" "$WORK/imem.hex"
 for lane in 0 1 2 3; do
-    printf '00\n%.0s' {1..8192} > "$WORK/dmem\${lane}.hex"
+    printf '00\n%.0s' {1..8192} > "$WORK/dmem${lane}.hex"
 done
 iverilog -g2005 -o "$WORK/sim" "$HERE/tb_directed.v" \
     "$RTL/riscv_cpu.v" "$RTL"/components/*.v "$RTL"/system/*.v "$RTL"/io/*.v "$SYSTOLIC"/*.v
