@@ -1,0 +1,23 @@
+// rtl.f - the CPU core under test (paths from verif/uvm/core/sim)
+../../../../rtl/cores/riscv5/riscv_cpu.v
+../../../../rtl/cores/riscv5/components/adder.v
+../../../../rtl/cores/riscv5/components/alu.v
+../../../../rtl/cores/riscv5/components/alu_decoder.v
+../../../../rtl/cores/riscv5/components/branch_predictor.v
+../../../../rtl/cores/riscv5/components/branching_unit.v
+../../../../rtl/cores/riscv5/components/controller.v
+../../../../rtl/cores/riscv5/components/datapath.v
+../../../../rtl/cores/riscv5/components/hazard_unit.v
+../../../../rtl/cores/riscv5/components/imm_extend.v
+../../../../rtl/cores/riscv5/components/load_extend.v
+../../../../rtl/cores/riscv5/components/main_decoder.v
+../../../../rtl/cores/riscv5/components/muldiv_unit.v
+../../../../rtl/cores/riscv5/components/mux2.v
+../../../../rtl/cores/riscv5/components/mux3.v
+../../../../rtl/cores/riscv5/components/mux4.v
+../../../../rtl/cores/riscv5/components/pl_reg_de.v
+../../../../rtl/cores/riscv5/components/pl_reg_em.v
+../../../../rtl/cores/riscv5/components/pl_reg_fd.v
+../../../../rtl/cores/riscv5/components/pl_reg_mw.v
+../../../../rtl/cores/riscv5/components/reg_file.v
+../../../../rtl/cores/riscv5/components/reset_ff.v
