@@ -11,7 +11,7 @@ Standalone UVM environment for the optional five-stage RV32IM reference core in 
 - `tests/riscv-tests/`: 48 RV32I/RV32M program images and their list.
 - `sim/`: Xcelium/IMC file lists, Makefile, regression list, and coverage scripts.
 
-The simulator file list uses the RTL under `rtl/cores/riscv5/`; no separate copy of the core RTL is made inside this verification folder.
+The simulator file list uses the CPU and component RTL under `rtl/cores/riscv5/`. This UVM environment targets the five-stage core top directly; it does not instantiate the separate system wrapper or the primary PicoRV32 SoC.
 
 ## Run with Cadence Xcelium
 

@@ -8,6 +8,25 @@ The system combines a PicoRV32 RV32IM processor, AXI4-Lite to APB interconnect, 
 
 The project demonstrates hardware/software co-design in which the processor controls dedicated hardware through memory-mapped registers instead of relying on an operating system or standard runtime environment.
 
+
+## Architecture separation: primary SoC and optional reference core
+
+The primary project in this repository remains the **PicoRV32-based SoC**:
+
+- `rtl/hw/soc_top.v`: PicoRV32, AXI4-Lite to APB bridge, APB accelerator/UART and the main project integration.
+- `rtl/sw/`: firmware and linker/startup files for that SoC.
+- `verification/tb_soc.sv` and `verification/systolic/`: the primary SoC and systolic-accelerator verification assets.
+
+A second, **standalone five-stage RV32IM reference implementation** is also retained in separate folders. It is not wired into the PicoRV32 SoC and does not replace `rtl/hw/soc_top.v`:
+
+- `rtl/cores/riscv5/`: five-stage CPU, pipeline components, memory/MMIO system wrapper and board peripherals.
+- `verification/riscv5_core/`: standalone simulation testbenches, random/ISA/PS2/Basys 3 test runners and supporting tools.
+- `verification/uvm/riscv5_core/`: UVM environment for the five-stage CPU.
+- `fpga/riscv5_basys3_reference/`: separate Basys 3 reference top, XDC and Vivado build/program scripts.
+- `asic/riscv5_core_reference/`: Sky130 / LibreLane reference configuration for the five-stage CPU only.
+
+The five-stage reference system uses its own simple memory-mapped I/O architecture. Its Basys 3 and ASIC reference materials are **not** evidence of a board implementation or RTL-to-GDS flow for the primary PicoRV32/AXI/APB SoC. See the folder READMEs before running either flow.
+
 ---
 
 🎯 Objectives
