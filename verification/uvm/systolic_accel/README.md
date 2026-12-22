@@ -34,3 +34,12 @@ The following screenshots are retained as reference artifacts from the standalon
 - K × clear coverage: ![K x clear coverage](../../../documentation/uvm/systolic_accel/accel_cov_k_x_clear.png)
 - Product coverage: ![Product coverage](../../../documentation/uvm/systolic_accel/accel_cov_products.png)
 - Result coverage: ![Result coverage](../../../documentation/uvm/systolic_accel/accel_cov_results.png)
+
+
+## Annotated coverage reference
+
+The source verification notes report 7/7 accelerator UVM tests passing in Xcelium with the output stage and gather engine enabled. These are copied report artifacts, not a fresh simulation in this repository.
+
+- Coverage summary: ![Coverage summary](../../../documentation/uvm/systolic_accel/accel_coverage_summary.png)
+- Covergroups: ![Covergroups](../../../documentation/uvm/systolic_accel/accel_covergroups.png)
+- IMC overview: ![IMC overview](../../../documentation/uvm/systolic_accel/accel_imc_overview.png)
