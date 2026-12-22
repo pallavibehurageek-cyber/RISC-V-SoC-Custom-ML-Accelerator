@@ -20,7 +20,7 @@ The primary project in this repository remains the **PicoRV32-based SoC**:
 A second, **standalone five-stage RV32IM reference implementation** is also retained in separate folders. It is not wired into the PicoRV32 SoC and does not replace `rtl/hw/soc_top.v`:
 
 - `rtl/cores/riscv5/`: five-stage CPU, pipeline components, memory/MMIO system wrapper and board peripherals.
-- `verification/riscv5_core/`: standalone simulation testbenches, random/ISA/PS2/Basys 3 runners, an optional TFT/PS2 demo runner and supporting tools.
+- `verification/riscv5_core/`: standalone directed/random/ISA/PS2/Basys 3 tests, an optional TFT/PS2 demo runner, supporting tools and prebuilt test images.
 - `verification/uvm/riscv5_core/`: UVM environment for the five-stage CPU.
 - `fpga/riscv5_basys3_reference/`: separate Basys 3 reference top, XDC and Vivado build/program scripts.
 - `asic/riscv5_core_reference/`: Sky130 / LibreLane reference configuration for the five-stage CPU only.

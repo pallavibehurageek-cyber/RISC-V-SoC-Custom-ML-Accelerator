@@ -4,7 +4,7 @@ This folder contains non-UVM simulations for the optional five-stage RV32IM refe
 
 ## Contents
 
-- `tb_directed.v`: retained directed CPU testbench.
+- `tb_directed.v`, `programs/rv32i_test/`, `run_directed.sh`: directed RV32I instruction test and its program image.
 - `tb_random.v`, `run_random.sh`: constrained-random RV32IM generation with a Python reference model and commit-trace comparison.
 - `tb_program.v`, `run_riscv_tests.sh`: program runner and official RV32I/RV32M test runner.
 - `tb_basys3.v`, `run_board_tests.sh`: simulation of the optional Basys 3 top, built-in firmware, UART loader and damaged-packet rejection.
@@ -12,13 +12,14 @@ This folder contains non-UVM simulations for the optional five-stage RV32IM refe
 - `tb_demo.v`, `run_demo.sh`, `prebuilt/nn_demo/`: optional TFT/PS2 demo testbench and its matching prebuilt program image.
 - `load.py`, `elf2hex.py`, `link.ld`, `riscv-tests-env/`: packet/image utilities, memory map and ISA-test support.
 
-The random generator is shared from `verification/riscv5/gen_random.py`.
+The random generator is shared from `verification/riscv5/gen_random.py`. The directed harness uses the retained RV32I assembly and hex image under `programs/rv32i_test/`.
 
 ## Run
 
 Run from this directory:
 
 ```sh
+./run_directed.sh
 ./run_random.sh 100 400
 ./run_riscv_tests.sh
 ./run_ps2.sh
@@ -26,7 +27,7 @@ Run from this directory:
 ./run_demo.sh
 ```
 
-To run all four available reference suites in sequence:
+To run all available standalone reference suites in sequence:
 
 ```sh
 ./run_reference_tests.sh
