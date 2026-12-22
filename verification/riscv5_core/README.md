@@ -27,13 +27,15 @@ Run from this directory:
 ./run_demo.sh
 ```
 
-To run all available standalone reference suites in sequence:
+To run the standard standalone reference regression (directed, random, ISA, PS/2 and Basys 3) in sequence:
 
 ```sh
 ./run_reference_tests.sh
 ```
 
-Requirements: Icarus Verilog (`iverilog` and `vvp`), Python 3 and Git. The ISA suite additionally needs a RISC-V GCC/binutils toolchain (default prefix `riscv64-unknown-elf-`; override with `CROSS=`). It downloads the upstream `riscv-tests` suite into the local `work/` directory on first use. The Basys 3 simulation uses the included `fpga/riscv5_basys3_reference/prebuilt/hello/` memory image. The optional TFT/PS2 demo uses `prebuilt/nn_demo/` and writes PPM snapshots under `work/demo/`.
+The optional TFT/PS/2 demo is run separately with `./run_demo.sh`; it writes PPM screen snapshots under `work/demo/`.
+
+Requirements: Icarus Verilog (`iverilog` and `vvp`), Python 3 and Git. The ISA suite additionally needs a RISC-V GCC/binutils toolchain (default prefix `riscv64-unknown-elf-`; override with `CROSS=`). It downloads the upstream `riscv-tests` suite into the local `work/` directory on first use. The Basys 3 simulation uses the included `fpga/riscv5_basys3_reference/prebuilt/hello/` memory image. The optional TFT/PS2 demo uses the included `prebuilt/nn_demo/` image and writes PPM snapshots under `work/demo/`. The `+DIGIT` mode additionally requires a 784-byte digit image file.
 
 ## Important scope note
 
