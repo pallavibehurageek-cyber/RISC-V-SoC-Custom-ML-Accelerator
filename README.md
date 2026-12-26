@@ -1,8 +1,10 @@
-RISC-V SoC with Custom ML Accelerator
+# Modular RISC-V SoC Architecture
 
-🚀 Project Overview
+**Design and Implementation of a Modular RISC-V System-on-Chip with Custom ML Acceleration, DMA and DDR3 Memory Interface**
 
-This project implements a bare-metal RISC-V System-on-Chip (SoC) integrating a lightweight RISC-V processor with a custom hardware accelerator for matrix computation.
+## Project Overview
+
+This project implements a modular, bare-metal RISC-V System-on-Chip (SoC) that integrates a lightweight processor, a custom fixed-point matrix accelerator, an accelerator-specific DMA engine, and an external DDR3 memory path.
 
 The system combines a PicoRV32 RV32IM processor, AXI4-Lite interconnect, 8 KB on-chip BRAM, a custom Q4.4 fixed-point matrix-multiplication accelerator, an APB UART peripheral, and an external DDR3 memory path through a MIG-compatible user interface.
 
