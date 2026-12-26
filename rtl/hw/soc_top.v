@@ -72,8 +72,9 @@ module soc_top (
     // 4. THE TRAFFIC COP (Address Decoder & Interconnect)
     // =========================================================================
     
-    // Step A: Look at the top 4 bits (the "Zip Code") of the address
-    // 0x0... goes to BRAM. 0x4... or 0x5... goes to Bridge.
+    // Step A: Decode the top address nibble:
+    // 0x0... -> on-chip BRAM, 0x1... -> external DDR3,
+    // 0x4... / 0x5... -> APB peripheral bridge.
     wire aw_is_bram   = (cpu_awaddr[31:28] == 4'h0);
     wire aw_is_ddr    = (cpu_awaddr[31:28] == 4'h1);
     wire aw_is_bridge = (cpu_awaddr[31:28] == 4'h4) || (cpu_awaddr[31:28] == 4'h5);
@@ -102,8 +103,7 @@ module soc_top (
     assign br_araddr    = cpu_araddr;
     assign br_arvalid   = cpu_arvalid & ar_is_bridge;
 
-    // Step C: Route Slave Outputs back to CPU (The MUXes)
-    // If BRAM is talking, connect BRAM. If Bridge is talking, connect Bridge.
+    // Step C: Route selected memory/peripheral responses back to the CPU.
     assign cpu_awready = aw_is_bram ? bram_awready :
                          (aw_is_ddr ? ddr_awready :
                          (aw_is_bridge ? br_awready : 1'b1));
