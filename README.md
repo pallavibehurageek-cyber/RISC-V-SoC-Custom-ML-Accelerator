@@ -160,7 +160,7 @@ The SoC exposes a board-independent MIG user interface and maps a 256 MiB extern
 - The fixed-size 4×4 matrix DMA reaches DDR3 through a second `axi_ddr3_adapter.v` on arbiter port 1.
 - `ddr3_arbiter.v` performs round-robin arbitration, tracks outstanding reads, returns read data to the requesting port and generates a write-completion pulse only after MIG has accepted both the command and write-data beat.
 - Both adapters cross from the CPU clock into the MIG `ui_clk` domain using toggle-based bundled-data handshakes.
-- `ml_ddr3_dma.v` reads two packed 4×4 INT8 matrices (one 128-bit line each), loads the active APB accelerator's internal A/B arrays, starts the existing single-MAC engine, then writes the sixteen 32-bit results back as four 128-bit DDR3 lines.
+- `ml_ddr3_dma.v` reads two packed 4×4 INT8 matrices (each stored in one 128-bit DDR3 line, fetched as four 32-bit AXI words), loads the active APB accelerator's internal A/B arrays, starts the existing single-MAC engine, then writes the sixteen 32-bit results back as four 128-bit DDR3 lines.
 - `ml_accelerator.v` now exposes a dedicated DMA load/readback interface. Its MAC sequencing uses explicit prepare, calculate and save phases so the saved dot product includes all four products.
 
 The DMA is intentionally specific to the existing 4×4 accelerator; it is not presented as a general-purpose tensor DMA. The SoC top exposes the MIG user-side ports, but no board-specific MIG IP, pin constraints or physical DDR3 board validation are included because an Arty A7-35T (or another DDR3-capable board) has not been established as your hardware target. No DDR3 bandwidth or timing result is claimed.
@@ -269,15 +269,13 @@ This creates a hardware/software interface where software configures specialized
 
 ⏱️ FPGA Timing Performance
 
-The documented FPGA implementation achieved:
+The original BRAM/APB baseline implementation reported:
 
 Maximum Frequency: 158 MHz
 
-with:
-
 Worst Negative Slack (WNS): +3.67 ns
 
-The project reports this as achieved timing closure in Vivado.
+These are historical baseline figures from before the DDR3 arbiter, adapters and DMA integration. They are **not** post-integration timing results. Re-run Vivado synthesis and implementation on the updated SoC before reporting a current Fmax or WNS.
 
 ---
 
@@ -384,8 +382,8 @@ Memory| 8 KB BRAM + external DDR3 (MIG interface)
 DMA| APB-controlled 4×4 matrix load/compute/writeback
 Peripheral| APB UART
 FPGA Flow| Vivado
-Reported Fmax| 158 MHz
-Reported WNS| +3.67 ns
+Baseline Fmax (pre-DDR3)| 158 MHz
+Baseline WNS (pre-DDR3)| +3.67 ns
 
 The architectural and timing values above come from the repository's current documentation.
 
