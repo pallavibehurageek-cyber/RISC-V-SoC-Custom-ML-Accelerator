@@ -73,7 +73,7 @@ module soc_top (
     wire [15:0] dma_ddr_p_wmask;
 
     wire [127:0] ddr_rsp_data;
-    wire [1:0] ddr_req_ready, ddr_rsp_valid;
+    wire [1:0] ddr_req_ready, ddr_rsp_valid, ddr_wr_done;
 
     // DMA's AXI4-Lite master bus.
     wire [31:0] dma_axi_awaddr, dma_axi_wdata, dma_axi_araddr, dma_axi_rdata;
@@ -196,7 +196,8 @@ module soc_top (
         .p_valid(cpu_ddr_p_valid), .p_ready(cpu_ddr_p_ready),
         .p_write(cpu_ddr_p_write), .p_line(cpu_ddr_p_line),
         .p_wdata(cpu_ddr_p_wdata), .p_wmask(cpu_ddr_p_wmask),
-        .p_rsp_valid(ddr_rsp_valid[0]), .p_rsp_data(ddr_rsp_data)
+        .p_rsp_valid(ddr_rsp_valid[0]), .p_wr_done(ddr_wr_done[0]),
+        .p_rsp_data(ddr_rsp_data)
     );
 
     // The DMA has its own AXI-to-DDR3 adapter, attached to arbiter port 1.
@@ -216,7 +217,8 @@ module soc_top (
         .p_valid(dma_ddr_p_valid), .p_ready(dma_ddr_p_ready),
         .p_write(dma_ddr_p_write), .p_line(dma_ddr_p_line),
         .p_wdata(dma_ddr_p_wdata), .p_wmask(dma_ddr_p_wmask),
-        .p_rsp_valid(ddr_rsp_valid[1]), .p_rsp_data(ddr_rsp_data)
+        .p_rsp_valid(ddr_rsp_valid[1]), .p_wr_done(ddr_wr_done[1]),
+        .p_rsp_data(ddr_rsp_data)
     );
     assign dma_ddr_p_ready = ddr_req_ready[1];
 
@@ -230,7 +232,8 @@ module soc_top (
         .req_line({dma_ddr_p_line, cpu_ddr_p_line}),
         .req_wdata({dma_ddr_p_wdata, cpu_ddr_p_wdata}),
         .req_wmask({dma_ddr_p_wmask, cpu_ddr_p_wmask}),
-        .rsp_valid(ddr_rsp_valid), .rsp_data(ddr_rsp_data),
+        .rsp_valid(ddr_rsp_valid), .wr_done(ddr_wr_done),
+        .rsp_data(ddr_rsp_data),
         .app_addr(ddr_app_addr), .app_cmd(ddr_app_cmd), .app_en(ddr_app_en),
         .app_wdf_data(ddr_app_wdf_data), .app_wdf_end(ddr_app_wdf_end),
         .app_wdf_mask(ddr_app_wdf_mask), .app_wdf_wren(ddr_app_wdf_wren),
