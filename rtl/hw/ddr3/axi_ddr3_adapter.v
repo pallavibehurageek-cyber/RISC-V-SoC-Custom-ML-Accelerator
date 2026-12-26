@@ -13,7 +13,8 @@
 //
 // MIG/ui_clk side:
 //   * bundled-data toggle CDC carries one transaction to the arbiter port;
-//   * a write completes when the arbiter accepts it into its command slot;
+//   * a write completes only after the arbiter reports that MIG accepted both
+//     the command and write-data channels;
 //   * a read completes when the arbiter routes the corresponding read data.
 //
 // Address mapping:
