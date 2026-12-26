@@ -95,11 +95,13 @@ module ml_accelerator (
     // -------------------------------------------------------------------------
     // 4. The Math FSM & MAC Unit (Copied from yesterday)
     // -------------------------------------------------------------------------
-    localparam STATE_IDLE = 2'd0;
-    localparam STATE_CALC = 2'd1;
-    localparam STATE_DONE = 2'd2;
+    localparam [2:0] STATE_IDLE = 3'd0;
+    localparam [2:0] STATE_PREP = 3'd1;
+    localparam [2:0] STATE_CALC = 3'd2;
+    localparam [2:0] STATE_SAVE = 3'd3;
+    localparam [2:0] STATE_DONE = 3'd4;
 
-    reg [1:0] state;
+    reg [2:0] state;
     reg [2:0] row, col, k;
 
     reg        mac_en, mac_clear;
@@ -111,54 +113,93 @@ module ml_accelerator (
         .weight(mac_weight), .act(mac_act), .accumulator(mac_result)
     );
 
+    // The MAC consumes registered operands one clock after they are loaded.
+    // PREP clears the accumulator and presents product 0; CALC presents the
+    // remaining products; SAVE captures the accumulator after product 3.
     always @(posedge pclk) begin
         if (~presetn) begin
             state <= STATE_IDLE;
             reg_status <= 32'd0;
-            row <= 0; col <= 0; k <= 0;
-            mac_en <= 0; mac_clear <= 1;
+            row <= 0;
+            col <= 0;
+            k <= 0;
+            mac_en <= 0;
+            mac_clear <= 1;
+            mac_weight <= 8'd0;
+            mac_act <= 8'd0;
         end else begin
             case (state)
                 STATE_IDLE: begin
+                    mac_en <= 1'b0;
                     if (reg_ctrl == 32'd1) begin
-                        state <= STATE_CALC;
                         reg_status <= 32'd2; // BUSY
-                        row <= 0; col <= 0; k <= 0;
-                        mac_clear <= 1;
+                        row <= 0;
+                        col <= 0;
+                        k <= 0;
+                        mac_clear <= 1'b1;
+                        state <= STATE_PREP;
                     end else begin
                         reg_status <= 32'd0; // IDLE
-                        mac_en <= 0;
                     end
                 end
 
-                STATE_CALC: begin
-                    mac_clear <= 0;
-                    mac_en <= 1;
-                    mac_weight <= matrix_a[(row * 4) + k];
-                    mac_act    <= matrix_b[(k * 4) + col];
+                STATE_PREP: begin
+                    // On this edge the MAC observes mac_clear=1 and resets.
+                    // The first operand is ready for the following CALC edge.
+                    mac_clear <= 1'b0;
+                    mac_en <= 1'b1;
+                    k <= 0;
+                    mac_weight <= matrix_a[(row * 4)];
+                    mac_act <= matrix_b[col];
+                    state <= STATE_CALC;
+                end
 
+                STATE_CALC: begin
                     if (k == 3) begin
-                        k <= 0;
-                        if (col == 3) begin
-                            col <= 0;
-                            if (row == 3) state <= STATE_DONE;
-                            else row <= row + 1;
-                        end else col <= col + 1;
-                    end else k <= k + 1;
+                        // The MAC consumes the fourth product on this edge.
+                        // SAVE captures the updated accumulator next cycle.
+                        mac_en <= 1'b0;
+                        state <= STATE_SAVE;
+                    end else begin
+                        k <= k + 1'b1;
+                        mac_weight <= matrix_a[(row * 4) + k + 1'b1];
+                        mac_act <= matrix_b[((k + 1'b1) * 4) + col];
+                    end
+                end
+
+                STATE_SAVE: begin
+                    matrix_c[(row * 4) + col] <= mac_result;
+                    mac_clear <= 1'b1;
+                    mac_en <= 1'b0;
+
+                    if (col == 3) begin
+                        col <= 0;
+                        if (row == 3) begin
+                            state <= STATE_DONE;
+                        end else begin
+                            row <= row + 1'b1;
+                            state <= STATE_PREP;
+                        end
+                    end else begin
+                        col <= col + 1'b1;
+                        state <= STATE_PREP;
+                    end
                 end
 
                 STATE_DONE: begin
-                    mac_en <= 0;
+                    mac_en <= 1'b0;
                     reg_status <= 32'd1; // DONE
-                    if (reg_ctrl == 32'd0) state <= STATE_IDLE;
+                    if (reg_ctrl == 32'd0)
+                        state <= STATE_IDLE;
+                end
+
+                default: begin
+                    state <= STATE_IDLE;
+                    mac_en <= 1'b0;
+                    mac_clear <= 1'b1;
+                    reg_status <= 32'd0;
                 end
             endcase
-            
-            // Save MAC result
-            if (state == STATE_CALC && k == 0 && !mac_clear) begin
-                matrix_c[( (col==0 ? row-1 : row) * 4) + (col==0 ? 3 : col-1)] <= mac_result;
-                mac_clear <= 1;
-            end
         end
     end
 
