@@ -243,7 +243,7 @@ module soc_top (
     assign cpu_ddr_p_ready = ddr_req_ready[0];
 
     // The BRAM (Memory)
-    axi_bram #(.RAM_SIZE(8192), .INIT_FILE("firmware.hex")) mem (
+    axi_bram #(.RAM_SIZE(8192), .INIT_FILE("rtl/sw/firmware.hex")) mem (
         .s_axi_aclk(clk), .s_axi_aresetn(rstn),
         .s_axi_awaddr(bram_awaddr), .s_axi_awvalid(bram_awvalid), .s_axi_awready(bram_awready),
         .s_axi_wdata(bram_wdata),   .s_axi_wstrb(bram_wstrb),     .s_axi_wvalid(bram_wvalid), .s_axi_wready(bram_wready),
