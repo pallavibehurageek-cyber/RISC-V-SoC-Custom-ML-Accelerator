@@ -13,9 +13,10 @@ The project demonstrates hardware/software co-design in which the processor cont
 
 The primary project in this repository remains the **PicoRV32-based SoC**:
 
-- `rtl/hw/soc_top.v`: PicoRV32, AXI4-Lite to APB bridge, APB accelerator/UART and the main project integration.
+- `rtl/hw/soc_top.v`: PicoRV32, BRAM, AXI4-Lite-to-APB peripherals and the external DDR3 memory path.
+- `rtl/hw/ddr3/`: AXI4-Lite-to-DDR3 adapter and MIG request arbiter.
 - `rtl/sw/`: firmware and linker/startup files for that SoC.
-- `verification/tb_soc.sv` and `verification/systolic/`: the primary SoC and systolic-accelerator verification assets.
+- `verification/tb_soc.sv`, `verification/systolic/` and `verification/ddr3/`: SoC, systolic-accelerator and DDR3-path verification assets.
 
 A second, **standalone five-stage RV32IM reference implementation** is also retained in separate folders. It is not wired into the PicoRV32 SoC and does not replace `rtl/hw/soc_top.v`:
 
@@ -162,7 +163,14 @@ The SoC now includes a separate AXI4-Lite path for an external DDR3 memory contr
 
 The SoC exposes the MIG user-side interface as top-level ports. The board-specific MIG IP configuration, DDR3 physical pin constraints and hardware validation are intentionally not included until a supported FPGA board is selected. No DDR3 bandwidth or timing result is claimed at this stage.
 
-Simulation assets are located in `verification/ddr3/`: a behavioral MIG model, arbiter and AXI-adapter testbenches, and Vivado XSim runner scripts. These tests are provided for verification and still need to be run in a Vivado simulation environment.
+Simulation assets are located in `verification/ddr3/`: a behavioral MIG model, arbiter and AXI-adapter testbenches, and Icarus Verilog runner scripts. Run them from the repository root with:
+
+```sh
+./verification/ddr3/run_ddr3_arbiter.sh
+./verification/ddr3/run_axi_ddr3_adapter.sh
+```
+
+Both scripts require `iverilog` and `vvp`.
 
 ---
 
