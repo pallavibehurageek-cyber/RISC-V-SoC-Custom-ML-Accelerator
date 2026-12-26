@@ -76,8 +76,23 @@ module tb_soc;
         #50 rstn = 1;
         $display("--- CPU reset released ---");
 
-        // Existing boot/BRAM/peripheral smoke test.
-        #2000000;
+        // Allow the bare-metal DDR3 DMA demo and its UART result dump to
+        // complete at 115200 baud (the test uses a 100 MHz CPU clock).
+        #20000000;
+
+        // Check the sixteen DDR3 result words from the firmware's A=1.0,
+        // B=2.0 test: each 4-term dot product is 0x00000800 in raw Q8.8.
+        begin : CHECK_DMA_OUTPUTS
+            integer result_index;
+            for (result_index = 0; result_index < 16; result_index = result_index + 1) begin
+                if (ddr_model.mem_data[2 + (result_index / 4)]
+                    [(result_index % 4)*32 +: 32] !== 32'h0000_0800)
+                    $display("DDR3 result mismatch at C[%0d]: %h",
+                             result_index,
+                             ddr_model.mem_data[2 + (result_index / 4)]
+                             [(result_index % 4)*32 +: 32]);
+            end
+        end
 
         $display("\n--- SoC simulation finished ---");
         if (ddr_model.error_count == 0)
