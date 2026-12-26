@@ -71,14 +71,25 @@ module ddr3_arbiter #(
 
     // Accept a write command and its write data together. The two MIG
     // channels are gated so both handshakes occur on the same ui_clk edge.
-    wire slot_fire = slot_valid && app_rdy &&
-                     (!slot_write || app_wdf_rdy);
+    reg slot_cmd_sent;
+    reg slot_wdf_sent;
 
-    assign app_en       = slot_valid && (!slot_write || app_wdf_rdy);
+    // MIG command and write-data channels are independent. Keep each VALID
+    // asserted until that channel individually observes READY. The slot is
+    // released only after both handshakes for a write have completed.
+    assign app_en       = slot_valid && !slot_cmd_sent;
     assign app_cmd      = slot_write ? CMD_WRITE : CMD_READ;
     assign app_addr     = {1'b0, slot_line, 3'b000};
-    assign app_wdf_wren = slot_valid && slot_write && app_rdy;
+    assign app_wdf_wren = slot_valid && slot_write && !slot_wdf_sent;
     assign app_wdf_end  = app_wdf_wren;
+
+    wire cmd_fire = app_en && app_rdy;
+    wire wdf_fire = app_wdf_wren && app_wdf_rdy;
+    wire slot_fire = slot_valid &&
+                     (slot_write
+                        ? ((slot_cmd_sent || cmd_fire) &&
+                           (slot_wdf_sent || wdf_fire))
+                        : cmd_fire);
     assign app_wdf_data = slot_wdata;
     assign app_wdf_mask = slot_wmask;
 
@@ -147,8 +158,10 @@ module ddr3_arbiter #(
         rsp_valid <= {NPORTS{1'b0}};
 
         if (rst) begin
-            slot_valid <= 1'b0;
-            slot_write <= 1'b0;
+            slot_valid    <= 1'b0;
+            slot_write    <= 1'b0;
+            slot_cmd_sent <= 1'b0;
+            slot_wdf_sent <= 1'b0;
             slot_line  <= 24'd0;
             slot_wdata <= 128'd0;
             slot_wmask <= 16'd0;
@@ -165,7 +178,9 @@ module ddr3_arbiter #(
             // Refill the output slot whenever it is empty or its old command
             // is accepted by MIG.
             if (slot_available) begin
-                slot_valid <= grant_valid;
+                slot_valid    <= grant_valid;
+                slot_cmd_sent <= 1'b0;
+                slot_wdf_sent <= 1'b0;
                 if (grant_valid) begin
                     slot_write <= req_write[grant_port];
                     slot_line  <= req_line [grant_port*24  +: 24];
@@ -174,6 +189,13 @@ module ddr3_arbiter #(
                     slot_port  <= grant_port;
                     last_grant <= grant_port;
                 end
+            end
+
+            // Track the two independent MIG input-channel handshakes while
+            // this request remains in the output slot.
+            if (!slot_available) begin
+                if (cmd_fire) slot_cmd_sent <= 1'b1;
+                if (wdf_fire) slot_wdf_sent <= 1'b1;
             end
 
             // Record a response destination only when MIG accepts the read.
