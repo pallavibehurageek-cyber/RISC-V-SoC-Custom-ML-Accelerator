@@ -67,15 +67,17 @@ module axi_ddr3_adapter #(
     output reg  [127:0] p_wdata,
     output reg  [15:0]  p_wmask,
     input  wire         p_rsp_valid,
+    input  wire         p_wr_done,
     input  wire [127:0] p_rsp_data
 );
 
     localparam [1:0] RESP_OKAY   = 2'b00;
     localparam [1:0] RESP_DECERR = 2'b11;
 
-    localparam [1:0] U_IDLE = 2'd0;
-    localparam [1:0] U_REQ  = 2'd1;
-    localparam [1:0] U_RSP  = 2'd2;
+    localparam [1:0] U_IDLE  = 2'd0;
+    localparam [1:0] U_REQ   = 2'd1;
+    localparam [1:0] U_RSP   = 2'd2;
+    localparam [1:0] U_WWAIT = 2'd3;
 
     // -------------------------------------------------------------------------
     // AXI clock domain: independently capture AW and W, then launch one
@@ -288,13 +290,18 @@ module axi_ddr3_adapter #(
                     if (p_valid && p_ready) begin
                         p_valid <= 1'b0;
                         if (p_write)
-                            ui_state <= U_IDLE;
+                            ui_state <= U_WWAIT;
                         else
                             ui_state <= U_RSP;
+                    end
+                end
 
-                        if (p_write) begin
-                            done_toggle <= ~done_toggle;
-                        end
+                U_WWAIT: begin
+                    // The arbiter acknowledges writes only after MIG has
+                    // accepted both the command and its write-data beat.
+                    if (p_wr_done) begin
+                        done_toggle <= ~done_toggle;
+                        ui_state <= U_IDLE;
                     end
                 end
 
