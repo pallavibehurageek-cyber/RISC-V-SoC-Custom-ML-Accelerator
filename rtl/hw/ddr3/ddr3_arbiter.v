@@ -13,8 +13,10 @@
 //
 // Response-side contract:
 //   * MIG has no response backpressure on app_rd_data_valid.
-//   * rsp_valid is a one-cycle, per-port pulse; rsp_data is shared.
-//   * Every master must accept a response whenever its rsp_valid is asserted.
+//   * rsp_valid is a one-cycle, per-port read-response pulse; rsp_data is shared.
+//   * wr_done is a one-cycle, per-port write-completion pulse after both MIG
+//     write channels accept the same request.
+//   * Masters must accept their read response whenever rsp_valid is asserted.
 //
 // Addressing is configured for a 128-bit BL8 transfer on a x16 DDR3 interface.
 // req_line is a 16-byte line address; the low three MIG column bits are zero.
