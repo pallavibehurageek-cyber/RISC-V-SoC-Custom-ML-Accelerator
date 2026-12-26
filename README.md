@@ -180,7 +180,7 @@ Both scripts require `iverilog` and `vvp`.
 The accelerator and UART are controlled using memory-mapped registers.
 
 Peripheral| Register| Address| Access| Function
-DDR3 Memory| "DDR3_WINDOW"| "0x10000000–0x1FFFFFFF"| Read/Write| 256 MiB external memory window
+DDR3 Memory| "Memory Window"| "0x10000000–0x1FFFFFFF"| Read/Write| 256 MiB external memory window
 ML Accelerator| "ACCEL_CTRL"| "0x50000000"| Write| Start computation
 ML Accelerator| "ACCEL_STATUS"| "0x50000004"| Read| Accelerator status
 ML Accelerator| "MATRIX_A_BASE"| "0x50000040"| Write| Matrix A base address
