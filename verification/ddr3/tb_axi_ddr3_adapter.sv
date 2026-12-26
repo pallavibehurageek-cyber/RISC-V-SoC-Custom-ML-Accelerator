@@ -52,6 +52,7 @@ module tb_axi_ddr3_adapter;
     wire [127:0] p_wdata;
     wire [15:0] p_wmask;
     wire        p_rsp_valid;
+    wire        p_wr_done;
     wire [127:0] p_rsp_data;
 
     wire [27:0] unused_addr;
@@ -120,6 +121,7 @@ module tb_axi_ddr3_adapter;
         .p_wdata(p_wdata),
         .p_wmask(p_wmask),
         .p_rsp_valid(p_rsp_valid),
+        .p_wr_done(p_wr_done),
         .p_rsp_data(p_rsp_data)
     );
 
@@ -137,6 +139,7 @@ module tb_axi_ddr3_adapter;
         .req_wdata(p_wdata),
         .req_wmask(p_wmask),
         .rsp_valid(p_rsp_valid),
+        .wr_done(p_wr_done),
         .rsp_data(p_rsp_data),
         .app_addr(app_addr),
         .app_cmd(app_cmd),
