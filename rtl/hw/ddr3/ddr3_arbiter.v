@@ -69,8 +69,8 @@ module ddr3_arbiter #(
     reg  [15:0]       slot_wmask;
     reg  [PORT_W-1:0] slot_port;
 
-    // Accept a write command and its write data together. The two MIG
-    // channels are gated so both handshakes occur on the same ui_clk edge.
+    // A write occupies this slot until the independent MIG command and
+    // write-data channels have both completed their VALID/READY handshakes.
     reg slot_cmd_sent;
     reg slot_wdf_sent;
 
