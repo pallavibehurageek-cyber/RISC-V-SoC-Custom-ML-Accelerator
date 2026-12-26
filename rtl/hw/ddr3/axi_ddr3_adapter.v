@@ -27,7 +27,7 @@
 // the request; the read-data line remains stable until the completion toggle
 // has crossed back into the AXI clock domain.
 // -----------------------------------------------------------------------------
-\`timescale 1ns / 1ps
+`timescale 1ns / 1ps
 
 module axi_ddr3_adapter #(
     parameter [31:0] DDR3_BASE = 32'h1000_0000
@@ -102,8 +102,8 @@ module axi_ddr3_adapter #(
 
     // Give a pending write priority over a new read. AW and W are still
     // independently accepted, including when only one channel is valid.
-    assign s_axi_awready = cpu_bus_idle && !s_axi_arvalid && !aw_pending;
-    assign s_axi_wready  = cpu_bus_idle && !s_axi_arvalid && !w_pending;
+    assign s_axi_awready = cpu_bus_idle && !aw_pending;
+    assign s_axi_wready  = cpu_bus_idle && !w_pending;
     assign s_axi_arready = cpu_bus_idle && !aw_pending && !w_pending &&
                            !s_axi_awvalid && !s_axi_wvalid;
 
