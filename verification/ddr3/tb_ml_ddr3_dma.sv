@@ -253,14 +253,17 @@ module tb_ml_ddr3_dma;
         wait (calib_done === 1'b1);
         repeat (2) @(negedge clk);
 
-        // A = sixteen Q4.4 values of 1.0; B = sixteen values of 2.0.
+        // Matrix A is a Q4.4 identity matrix (diagonal = 1.0).
+        // Matrix B contains the byte values 1..16 in row-major order.
         // The model's line index is app_addr[27:3], after the DDR3 base is
         // removed by the AXI adapter's 256 MiB address-window mapping.
-        u_mig.mem_data[0] = {16{8'h10}};
+        for (i = 0; i < 16; i = i + 1) begin
+            u_mig.mem_data[0][i*8 +: 8] =
+                ((i / 4) == (i % 4)) ? 8'h10 : 8'h00;
+            u_mig.mem_data[1][i*8 +: 8] = i + 1;
+        end
         u_mig.mem_tag[0] = 25'd0;
         u_mig.mem_valid[0] = 1'b1;
-
-        u_mig.mem_data[1] = {16{8'h20}};
         u_mig.mem_tag[1] = 25'd1;
         u_mig.mem_valid[1] = 1'b1;
 
@@ -286,14 +289,15 @@ module tb_ml_ddr3_dma;
             errors = errors + 1;
         end
 
-        // Every 4x4 output is 4 * (1.0 * 2.0) = 8.0.
-        // The accelerator preserves the Q4.4 product scale in a 32-bit sum:
-        // 0x10 * 0x20 * 4 = 0x00000800.
+        // With A = identity(1.0), C equals B multiplied by 0x10.
+        // Check each distinct result to catch byte ordering and lane errors.
         repeat (8) @(negedge clk);
         for (i = 0; i < 16; i = i + 1) begin
-            if (u_mig.mem_data[2 + (i / 4)][(i % 4)*32 +: 32] !== 32'h0000_0800) begin
-                $display("FAIL: output C[%0d] got %h expected 00000800",
-                         i, u_mig.mem_data[2 + (i / 4)][(i % 4)*32 +: 32]);
+            if (u_mig.mem_data[2 + (i / 4)][(i % 4)*32 +: 32] !== (i + 1) * 16) begin
+                $display("FAIL: output C[%0d] got %h expected %h",
+                         i,
+                         u_mig.mem_data[2 + (i / 4)][(i % 4)*32 +: 32],
+                         (i + 1) * 16);
                 errors = errors + 1;
             end
         end
