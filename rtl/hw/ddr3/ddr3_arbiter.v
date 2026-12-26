@@ -38,6 +38,7 @@ module ddr3_arbiter #(
     input  wire [NPORTS*16-1:0]  req_wmask,     // 1 = mask/disable byte
 
     output reg  [NPORTS-1:0]      rsp_valid,
+    output reg  [NPORTS-1:0]      wr_done,       // write reached MIG command + data handshakes
     output reg  [127:0]           rsp_data,
 
     output wire [27:0]            app_addr,
@@ -156,6 +157,7 @@ module ddr3_arbiter #(
 
     always @(posedge clk) begin
         rsp_valid <= {NPORTS{1'b0}};
+        wr_done   <= {NPORTS{1'b0}};
 
         if (rst) begin
             slot_valid    <= 1'b0;
@@ -198,10 +200,13 @@ module ddr3_arbiter #(
                 if (wdf_fire) slot_wdf_sent <= 1'b1;
             end
 
-            // Record a response destination only when MIG accepts the read.
+            // Record the destination for reads. Writes receive an explicit
+            // completion pulse only after both MIG input channels handshake.
             if (slot_fire && !slot_write) begin
                 tag_mem[tag_wr_ptr] <= slot_port;
                 tag_wr_ptr <= tag_wr_ptr + 1'b1;
+            end else if (slot_fire && slot_write) begin
+                wr_done[slot_port] <= 1'b1;
             end
 
             // Route each returned read beat to its originating request port.
