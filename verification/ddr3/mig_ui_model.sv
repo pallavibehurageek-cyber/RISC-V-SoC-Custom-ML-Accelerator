@@ -1,4 +1,4 @@
-\`timescale 1ps / 1ps
+`timescale 1ps / 1ps
 
 // Behavioral model of the Xilinx MIG native application interface.
 // This model is intended for RTL verification only; it is not synthesizable.
