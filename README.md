@@ -166,8 +166,8 @@ The SoC exposes the MIG user-side interface as top-level ports. The board-specif
 Simulation assets are located in `verification/ddr3/`: a behavioral MIG model, arbiter and AXI-adapter testbenches, and Icarus Verilog runner scripts. Run them from the repository root with:
 
 ```sh
-./verification/ddr3/run_ddr3_arbiter.sh
-./verification/ddr3/run_axi_ddr3_adapter.sh
+bash ./verification/ddr3/run_ddr3_arbiter.sh
+bash ./verification/ddr3/run_axi_ddr3_adapter.sh
 ```
 
 Both scripts require `iverilog` and `vvp`.
