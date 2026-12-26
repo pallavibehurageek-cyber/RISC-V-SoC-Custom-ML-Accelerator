@@ -41,8 +41,21 @@ module mig_ui_model #(
     integer cycle_count = 0;
     integer error_count = 0;
 
-    // Sparse memory: key is the 16-byte line address app_addr[27:3].
-    reg [127:0] mem [integer];
+    // Small tagged memory for simulation portability. The tests exercise a
+    // bounded working set; tags preserve distinct full line addresses.
+    localparam integer MEM_DEPTH = 4096;
+    reg [127:0] mem_data [0:MEM_DEPTH-1];
+    reg [24:0]  mem_tag  [0:MEM_DEPTH-1];
+    reg         mem_valid [0:MEM_DEPTH-1];
+    integer mem_init_index;
+
+    initial begin
+        for (mem_init_index = 0; mem_init_index < MEM_DEPTH; mem_init_index = mem_init_index + 1) begin
+            mem_data[mem_init_index] = 128'd0;
+            mem_tag[mem_init_index] = 25'd0;
+            mem_valid[mem_init_index] = 1'b0;
+        end
+    end
 
     // Write-data FIFO and pending write-command FIFO. The separate queues
     // allow the test model to accept the two MIG channels independently.
@@ -68,29 +81,35 @@ module mig_ui_model #(
     integer byte_index;
     reg [127:0] line_value;
 
-    function [127:0] mem_get(input integer line_addr);
+    function [127:0] mem_get(input [24:0] line_addr);
+        integer index;
         begin
-            if (mem.exists(line_addr))
-                mem_get = mem[line_addr];
+            index = line_addr % MEM_DEPTH;
+            if (mem_valid[index] && (mem_tag[index] == line_addr))
+                mem_get = mem_data[index];
             else
                 mem_get = 128'd0;
         end
     endfunction
 
     task apply_write(
-        input integer line_addr,
+        input [24:0] line_addr,
         input [127:0] write_data,
         input [15:0] byte_mask
     );
         integer b;
+        integer index;
         reg [127:0] old_value;
         begin
+            index = line_addr % MEM_DEPTH;
             old_value = mem_get(line_addr);
             for (b = 0; b < 16; b = b + 1) begin
                 if (!byte_mask[b])
                     old_value[b*8 +: 8] = write_data[b*8 +: 8];
             end
-            mem[line_addr] = old_value;
+            mem_data[index] = old_value;
+            mem_tag[index] = line_addr;
+            mem_valid[index] = 1'b1;
             write_count = write_count + 1;
         end
     endtask
