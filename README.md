@@ -152,26 +152,29 @@ The SoC contains 8 KB of BRAM used for:
 
 The memory is therefore shared by the bare-metal firmware environment and processor execution system.
 
-### External DDR3 memory path
+### External DDR3 memory and accelerator DMA
 
-The SoC now includes a separate AXI4-Lite path for an external DDR3 memory controller:
+The SoC exposes a board-independent MIG user interface and maps a 256 MiB external DDR3 window at `0x1000_0000–0x1FFF_FFFF`.
 
-- The CPU accesses the DDR3 window at `0x1000_0000–0x1FFF_FFFF`.
-- `axi_ddr3_adapter.v` converts 32-bit AXI4-Lite reads/writes into 128-bit DDR3 BL8 line requests and maps the four byte strobes into the MIG write mask.
-- A toggle-based clock-domain crossing transfers requests between the CPU clock and the MIG `ui_clk`.
-- `ddr3_arbiter.v` arbitrates requests before the MIG native application interface, tracks outstanding reads and routes returned data using response tags.
-- Arbiter port 0 is connected to the CPU adapter. Port 1 is reserved for a future accelerator DMA master and is currently inactive.
+- The CPU reaches DDR3 through `axi_ddr3_adapter.v` on arbiter port 0.
+- The fixed-size 4×4 matrix DMA reaches DDR3 through a second `axi_ddr3_adapter.v` on arbiter port 1.
+- `ddr3_arbiter.v` performs round-robin arbitration, tracks outstanding reads, returns read data to the requesting port and generates a write-completion pulse only after MIG has accepted both the command and write-data beat.
+- Both adapters cross from the CPU clock into the MIG `ui_clk` domain using toggle-based bundled-data handshakes.
+- `ml_ddr3_dma.v` reads two packed 4×4 INT8 matrices (one 128-bit line each), loads the active APB accelerator's internal A/B arrays, starts the existing single-MAC engine, then writes the sixteen 32-bit results back as four 128-bit DDR3 lines.
+- `ml_accelerator.v` now exposes a dedicated DMA load/readback interface. Its MAC sequencing uses explicit prepare, calculate and save phases so the saved dot product includes all four products.
 
-The SoC exposes the MIG user-side interface as top-level ports. The board-specific MIG IP configuration, DDR3 physical pin constraints and hardware validation are intentionally not included until a supported FPGA board is selected. No DDR3 bandwidth or timing result is claimed at this stage.
+The DMA is intentionally specific to the existing 4×4 accelerator; it is not presented as a general-purpose tensor DMA. The SoC top exposes the MIG user-side ports, but no board-specific MIG IP, pin constraints or physical DDR3 board validation are included because an Arty A7-35T (or another DDR3-capable board) has not been established as your hardware target. No DDR3 bandwidth or timing result is claimed.
 
-Simulation assets are located in `verification/ddr3/`: a behavioral MIG model, arbiter and AXI-adapter testbenches, and Icarus Verilog runner scripts. Run them from the repository root with:
+Simulation assets are in `verification/ddr3/`. Run these from the repository root with Icarus Verilog:
 
 ```sh
 bash ./verification/ddr3/run_ddr3_arbiter.sh
 bash ./verification/ddr3/run_axi_ddr3_adapter.sh
+bash ./verification/ddr3/run_ml_ddr3_dma.sh
+bash ./verification/ddr3/run_soc_ddr3.sh
 ```
 
-Both scripts require `iverilog` and `vvp`.
+The first three are focused regressions; the last compiles and runs the complete SoC with the behavioral MIG model. All require `iverilog` and `vvp`.
 
 ---
 
@@ -181,7 +184,13 @@ The accelerator and UART are controlled using memory-mapped registers.
 
 Peripheral| Register| Address| Access| Function
 DDR3 Memory| "Memory Window"| "0x10000000–0x1FFFFFFF"| Read/Write| 256 MiB external memory window
-ML Accelerator| "ACCEL_CTRL"| "0x50000000"| Write| Start computation
+ML Accelerator| "ACCEL_CTRL"| "0x50000000"| Write| Start the accelerator directly through APB
+ML DDR3 DMA| "CTRL"| "0x50000200"| Write| Start one 4×4 DDR3-to-accelerator operation
+ML DDR3 DMA| "STATUS"| "0x50000204"| Read| Bit 0 busy, bit 1 done, bit 2 error
+ML DDR3 DMA| "SRC_A"| "0x50000208"| Read/Write| 16-byte-aligned DDR3 base of packed matrix A
+ML DDR3 DMA| "SRC_B"| "0x5000020C"| Read/Write| 16-byte-aligned DDR3 base of packed matrix B
+ML DDR3 DMA| "DST_C"| "0x50000210"| Read/Write| 16-byte-aligned DDR3 base for sixteen INT32 results
+ML DDR3 DMA| "CYCLES"| "0x50000214"| Read| Clock cycles consumed by the last/current DMA operation
 ML Accelerator| "ACCEL_STATUS"| "0x50000004"| Read| Accelerator status
 ML Accelerator| "MATRIX_A_BASE"| "0x50000040"| Write| Matrix A base address
 ML Accelerator| "MATRIX_B_BASE"| "0x50000080"| Write| Matrix B base address
@@ -220,11 +229,17 @@ Custom assembly startup code initializes the processor environment and sets the 
 
 A custom linker script defines the memory layout and places the boot code at the required memory address.
 
-"main.c"
+"main.c" and "include/ml_ddr3_dma.h"
 
-The main C program communicates with the hardware using memory-mapped register accesses.
+The bare-metal example places two packed 4×4 INT8 matrices in DDR3, programs the DMA source/destination registers, starts the accelerator transfer and reads the sixteen INT32 results back from DDR3.
 
-The original project uses a freestanding RISC-V compilation flow with "riscv64-unknown-elf-gcc" and converts the resulting executable into a Verilog-compatible firmware image.
+Build the updated firmware image from the repository root:
+
+```sh
+bash ./rtl/sw/build_firmware.sh
+```
+
+The script uses `riscv64-unknown-elf-gcc` and `riscv64-unknown-elf-objcopy`, and regenerates `rtl/sw/firmware.hex`, which is the BRAM initialization file selected by `soc_top.v`. Override the toolchain prefix with `CROSS` when needed.
 
 ---
 
@@ -308,7 +323,7 @@ Processor| PicoRV32
 ISA| RV32IM
 HDL| Verilog
 Interconnect| AXI4-Lite / APB
-Memory| 8 KB BRAM + external DDR3 (MIG user interface) + external DDR3 (MIG user interface)
+Memory| 8 KB BRAM + external DDR3 (MIG user interface)
 Accelerator| Q4.4 Fixed-Point Matrix Multiplier
 Peripheral| APB UART
 Firmware| C + RISC-V Assembly
@@ -362,7 +377,8 @@ ISA| RV32IM
 ML Accelerator| 4 × 4 Matrix Multiplication
 Arithmetic| Q4.4 Fixed Point
 Interconnect| AXI4-Lite → APB
-Memory| 8 KB BRAM
+Memory| 8 KB BRAM + external DDR3 (MIG interface)
+DMA| APB-controlled 4×4 matrix load/compute/writeback
 Peripheral| APB UART
 FPGA Flow| Vivado
 Reported Fmax| 158 MHz
