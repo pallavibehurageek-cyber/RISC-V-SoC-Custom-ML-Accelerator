@@ -20,7 +20,7 @@
 // req_line is a 16-byte line address; the low three MIG column bits are zero.
 // The 24-bit line address covers a 256 MiB DDR3 address window.
 // -----------------------------------------------------------------------------
-\`timescale 1ns / 1ps
+`timescale 1ns / 1ps
 
 module ddr3_arbiter #(
     parameter integer NPORTS = 2,
@@ -198,11 +198,11 @@ module ddr3_arbiter #(
         end
     end
 
-\`ifndef SYNTHESIS
+`ifndef SYNTHESIS
     always @(posedge clk) begin
         if (!rst && app_rd_data_valid && (rd_count == 0))
             $display("%t ERROR ddr3_arbiter: read response without an outstanding read", $time);
     end
-\`endif
+`endif
 
 endmodule
