@@ -92,6 +92,7 @@ module axi_ddr3_adapter #(
     reg [1:0]  cpu_read_lane;
 
     reg        start_toggle;
+    reg        done_toggle;
     reg        tx_write;
     reg [23:0] tx_line;
     reg [1:0]  tx_lane;
@@ -235,8 +236,6 @@ module axi_ddr3_adapter #(
     reg start_sync1;
     reg start_sync2;
     reg last_start_seen;
-
-    reg done_toggle;
 
     reg [1:0] ui_state;
 
