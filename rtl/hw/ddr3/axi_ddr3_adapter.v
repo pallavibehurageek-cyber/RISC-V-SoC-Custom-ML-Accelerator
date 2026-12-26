@@ -118,9 +118,15 @@ module axi_ddr3_adapter #(
     reg [127:0] rx_line_hold;
 
     always @(posedge aclk) begin
-        done_sync1   <= done_toggle;
-        done_sync2   <= done_sync1;
-        done_sync2_d <= done_sync2;
+        if (!aresetn) begin
+            done_sync1   <= 1'b0;
+            done_sync2   <= 1'b0;
+            done_sync2_d <= 1'b0;
+        end else begin
+            done_sync1   <= done_toggle;
+            done_sync2   <= done_sync1;
+            done_sync2_d <= done_sync2;
+        end
     end
 
     always @(posedge aclk) begin
