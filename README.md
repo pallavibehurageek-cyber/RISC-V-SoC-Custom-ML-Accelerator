@@ -48,35 +48,35 @@ The five-stage reference system uses its own simple memory-mapped I/O architectu
 
 🏗️ System Architecture
 
-The overall architecture consists of the following major blocks:
+The main data and control paths are:
 
-                    ┌──────────────────────┐
-                    │      PicoRV32        │
-                    │      RV32IM CPU      │
-                    └──────────┬───────────┘
-                               │
-                         AXI4-Lite Bus
-                               │
-                    ┌──────────▼──────────┐
-                    │ AXI4-Lite → APB     │
-                    │      Bridge         │
-                    └──────────┬──────────┘
-                               │
-                             APB
-              ┌────────────────┼────────────────┐
-              │                │                │
-              ▼                ▼                ▼
-       ┌────────────┐   ┌──────────────┐   ┌────────────┐
-       │ ML         │   │ APB UART     │   │ Other      │
-       │ Accelerator│   │ Transmitter  │   │ Peripherals│
-       └────────────┘   └──────────────┘   └────────────┘
+```text
+                         PicoRV32 RV32IM
+                                |
+                           AXI4-Lite
+                                |
+                     +----------+-----------+
+                     |                      |
+                 Address decode       AXI-to-DDR3
+                     |                 CPU adapter
+          +----------+---------+             |
+          |                    |              |
+       8 KB BRAM          AXI-to-APB       DDR3 arbiter
+                               |           /         \
+                         APB decoder   CPU port 0   DMA port 1
+                         /    |    \                  |
+                       ML    UART  ML DMA         DMA adapter
+                       |            |                 |
+                 4x4 MAC engine     +-----------------+
+                                      MIG user interface
+                                               |
+                                            DDR3
 
-                    ┌──────────────────────┐
-                    │      8 KB BRAM       │
-                    │ Boot / Code / Data   │
-                    └──────────────────────┘
+ML DMA reads A/B matrices from DDR3, loads the 4x4 MAC engine,
+then writes the 16 INT32 results back to DDR3.
+```
 
-The architecture documented by the project uses a PicoRV32 RV32IM CPU, an AXI4-Lite to APB bridge, 8 KB BRAM, a custom matrix accelerator, and an APB UART.
+The primary SoC combines PicoRV32, 8 KB boot/data BRAM, an AXI4-Lite-to-APB peripheral path, the existing 4×4 single-MAC accelerator, an APB UART, and a separate DDR3 data path shared by the CPU and accelerator DMA.
 
 ---
 
@@ -98,9 +98,9 @@ Accelerator Characteristics
 
 - Q4.4 fixed-point arithmetic
 - 4 × 4 matrix computation
-- MAC-based processing
-- Hardware-controlled computation
-- 64-cycle matrix dot-product operation
+- One signed 8-bit multiply-accumulate datapath
+- Explicit prepare, calculate and result-save sequencing
+- APB programming plus a dedicated DMA load/readback path
 
 The accelerator is accessed through memory-mapped APB registers, allowing the RISC-V processor to configure and start computations from software.
 
@@ -197,7 +197,7 @@ ML Accelerator| "MATRIX_B_BASE"| "0x50000080"| Write| Matrix B base address
 UART| "TX_DATA"| "0x50000100"| Write| Transmit character
 UART| "TX_STATUS"| "0x50000104"| Read| UART status
 
-These addresses and register functions are documented in the original project.
+The APB address decoder in `rtl/hw/soc_top.v` selects the accelerator, UART and DMA register blocks using the address region.
 
 ---
 
@@ -322,9 +322,10 @@ Category| Technology
 Processor| PicoRV32
 ISA| RV32IM
 HDL| Verilog
-Interconnect| AXI4-Lite / APB
+Interconnect| AXI4-Lite / APB / MIG native application interface
 Memory| 8 KB BRAM + external DDR3 (MIG user interface)
-Accelerator| Q4.4 Fixed-Point Matrix Multiplier
+Accelerator| Q4.4 4×4 single-MAC matrix multiplier
+DMA| APB-controlled DDR3 matrix load and result writeback
 Peripheral| APB UART
 Firmware| C + RISC-V Assembly
 FPGA Flow| Vivado
@@ -345,6 +346,8 @@ Target| FPGA
 - Fixed-Point Arithmetic
 - Matrix Multiplication Hardware
 - Memory-Mapped I/O
+- DDR3 Arbitration and DMA
+- Clock-Domain Crossing
 - Bare-Metal Firmware
 - FPGA Synthesis
 - Timing Analysis
