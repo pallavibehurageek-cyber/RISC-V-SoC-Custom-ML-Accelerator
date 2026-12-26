@@ -110,12 +110,18 @@ module ml_ddr3_dma #(
     wire start_command = apb_write && (paddr == 8'h00) &&
                          pwdata[0] && (state == ST_IDLE) && !busy;
 
+    // Each input spans 16 bytes; the output spans 64 bytes. Check the
+    // complete transfer ranges so a valid start address cannot wrap beyond
+    // the 256 MiB DDR3 window.
     wire src_a_valid = (src_a_base[31:28] == DDR3_BASE[31:28]) &&
-                       (src_a_base[3:0] == 4'b0000);
+                       (src_a_base[3:0] == 4'b0000) &&
+                       (src_a_base <= 32'h1FFF_FFF0);
     wire src_b_valid = (src_b_base[31:28] == DDR3_BASE[31:28]) &&
-                       (src_b_base[3:0] == 4'b0000);
+                       (src_b_base[3:0] == 4'b0000) &&
+                       (src_b_base <= 32'h1FFF_FFF0);
     wire dst_c_valid = (dst_c_base[31:28] == DDR3_BASE[31:28]) &&
-                       (dst_c_base[3:0] == 4'b0000);
+                       (dst_c_base[3:0] == 4'b0000) &&
+                       (dst_c_base <= 32'h1FFF_FFC0);
 
     assign pready = 1'b1;
 
