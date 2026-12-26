@@ -13,7 +13,20 @@ module ml_accelerator (
     input  wire        pwrite,
     input  wire [31:0] pwdata,
     output reg  [31:0] prdata,
-    output wire        pready
+    output wire        pready,
+
+    // Dedicated data path used by the DDR3 DMA controller.
+    input  wire        dma_a_we,
+    input  wire [3:0]  dma_a_addr,
+    input  wire [7:0]  dma_a_data,
+    input  wire        dma_b_we,
+    input  wire [3:0]  dma_b_addr,
+    input  wire [7:0]  dma_b_data,
+    input  wire        dma_start,
+    output wire        dma_done,
+    output wire        dma_busy,
+    input  wire [3:0]  dma_c_addr,
+    output wire [31:0] dma_c_data
 );
 
     // -------------------------------------------------------------------------
@@ -28,6 +41,10 @@ module ml_accelerator (
 
     assign pready = 1'b1; // We are always ready for APB traffic
 
+    assign dma_busy = (reg_status == 32'd2);
+    assign dma_done = (reg_status == 32'd1);
+    assign dma_c_data = matrix_c[dma_c_addr];
+
     // -------------------------------------------------------------------------
     // 2. APB Write Logic (CPU uploading data to hardware)
     // -------------------------------------------------------------------------
@@ -38,12 +55,26 @@ module ml_accelerator (
             // Auto-clear CTRL so it acts like a push-button, not a toggle switch
             if (reg_ctrl == 32'd1) reg_ctrl <= 0;
 
-            if (psel && penable && pwrite) begin
-                if (paddr == 8'h00) reg_ctrl <= pwdata;
-                // Subtract base address and divide by 4 (>> 2) to get array index 0-15
-                else if (paddr >= 8'h40 && paddr <= 8'h7C) matrix_a[(paddr - 8'h40) >> 2] <= pwdata[7:0];
-                else if (paddr >= 8'h80 && paddr <= 8'hBC) matrix_b[(paddr - 8'h80) >> 2] <= pwdata[7:0];
-            end
+            if (psel && penable && pwrite && paddr == 8'h00)
+                reg_ctrl <= pwdata;
+
+            // The DMA owns the matrix input arrays while it is loading a
+            // DDR3-resident operation. APB CPU writes remain supported.
+            if (dma_a_we)
+                matrix_a[dma_a_addr] <= dma_a_data;
+            else if (psel && penable && pwrite &&
+                     paddr >= 8'h40 && paddr <= 8'h7C)
+                matrix_a[(paddr - 8'h40) >> 2] <= pwdata[7:0];
+
+            if (dma_b_we)
+                matrix_b[dma_b_addr] <= dma_b_data;
+            else if (psel && penable && pwrite &&
+                     paddr >= 8'h80 && paddr <= 8'hBC)
+                matrix_b[(paddr - 8'h80) >> 2] <= pwdata[7:0];
+
+            // DMA start has priority over a simultaneous APB control write.
+            if (dma_start)
+                reg_ctrl <= 32'd1;
         end
     end
 
