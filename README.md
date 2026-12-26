@@ -4,7 +4,7 @@ RISC-V SoC with Custom ML Accelerator
 
 This project implements a bare-metal RISC-V System-on-Chip (SoC) integrating a lightweight RISC-V processor with a custom hardware accelerator for matrix computation.
 
-The system combines a PicoRV32 RV32IM processor, AXI4-Lite to APB interconnect, 8 KB on-chip BRAM, a custom Q4.4 fixed-point matrix-multiplication accelerator, and an APB UART peripheral.
+The system combines a PicoRV32 RV32IM processor, AXI4-Lite interconnect, 8 KB on-chip BRAM, a custom Q4.4 fixed-point matrix-multiplication accelerator, an APB UART peripheral, and an external DDR3 memory path through a MIG-compatible user interface.
 
 The project demonstrates hardware/software co-design in which the processor controls dedicated hardware through memory-mapped registers instead of relying on an operating system or standard runtime environment.
 
@@ -37,6 +37,7 @@ The five-stage reference system uses its own simple memory-mapped I/O architectu
 - Implement a custom hardware accelerator for matrix operations.
 - Use fixed-point arithmetic for hardware-efficient computation.
 - Connect peripherals through AXI4-Lite and APB interfaces.
+- Add an external DDR3 memory path through an AXI4-Lite adapter and shared MIG request arbiter.
 - Implement memory-mapped control and status registers.
 - Develop bare-metal firmware for SoC control.
 - Create a custom assembly startup sequence and linker script.
@@ -307,7 +308,7 @@ Processor| PicoRV32
 ISA| RV32IM
 HDL| Verilog
 Interconnect| AXI4-Lite / APB
-Memory| BRAM
+Memory| 8 KB BRAM + external DDR3 (MIG user interface) + external DDR3 (MIG user interface)
 Accelerator| Q4.4 Fixed-Point Matrix Multiplier
 Peripheral| APB UART
 Firmware| C + RISC-V Assembly
