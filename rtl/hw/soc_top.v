@@ -60,13 +60,37 @@ module soc_top (
     wire ddr_bvalid, ddr_bready, ddr_rvalid, ddr_rready;
     wire [31:0] ddr_rdata;
 
-    // CPU adapter is arbiter port 0. Port 1 is reserved for the accelerator
-    // DMA that will be added after the CPU memory path is verified.
+    // CPU and accelerator DMA use independent adapter ports on the shared
+    // DDR3 fabric. Both adapters cross from clk into MIG ui_clk.
     wire cpu_ddr_p_valid, cpu_ddr_p_ready, cpu_ddr_p_write;
     wire [23:0] cpu_ddr_p_line;
-    wire [127:0] cpu_ddr_p_wdata, ddr_rsp_data;
+    wire [127:0] cpu_ddr_p_wdata;
     wire [15:0] cpu_ddr_p_wmask;
+
+    wire dma_ddr_p_valid, dma_ddr_p_ready, dma_ddr_p_write;
+    wire [23:0] dma_ddr_p_line;
+    wire [127:0] dma_ddr_p_wdata;
+    wire [15:0] dma_ddr_p_wmask;
+
+    wire [127:0] ddr_rsp_data;
     wire [1:0] ddr_req_ready, ddr_rsp_valid;
+
+    // DMA's AXI4-Lite master bus.
+    wire [31:0] dma_axi_awaddr, dma_axi_wdata, dma_axi_araddr, dma_axi_rdata;
+    wire [3:0] dma_axi_wstrb;
+    wire [1:0] dma_axi_bresp, dma_axi_rresp;
+    wire dma_axi_awvalid, dma_axi_awready;
+    wire dma_axi_wvalid, dma_axi_wready;
+    wire dma_axi_bvalid, dma_axi_bready;
+    wire dma_axi_arvalid, dma_axi_arready;
+    wire dma_axi_rvalid, dma_axi_rready;
+
+    // Streaming load/readback connection to the active 4x4 MAC accelerator.
+    wire dma_accel_a_we, dma_accel_b_we, dma_accel_start;
+    wire [3:0] dma_accel_a_addr, dma_accel_b_addr, dma_accel_c_addr;
+    wire [7:0] dma_accel_a_data, dma_accel_b_data;
+    wire [31:0] dma_accel_c_data;
+    wire dma_accel_done, dma_accel_busy;
 
     // =========================================================================
     // 4. THE TRAFFIC COP (Address Decoder & Interconnect)
@@ -175,17 +199,37 @@ module soc_top (
         .p_rsp_valid(ddr_rsp_valid[0]), .p_rsp_data(ddr_rsp_data)
     );
 
-    // Shared DDR3 request fabric. Port 0 carries CPU traffic; port 1 remains
-    // inactive until an accelerator DMA master is added.
+    // The DMA has its own AXI-to-DDR3 adapter, attached to arbiter port 1.
+    axi_ddr3_adapter #(.DDR3_BASE(32'h1000_0000)) dma_ddr_adapter (
+        .aclk(clk), .aresetn(rstn),
+        .s_axi_awaddr(dma_axi_awaddr), .s_axi_awvalid(dma_axi_awvalid),
+        .s_axi_awready(dma_axi_awready),
+        .s_axi_wdata(dma_axi_wdata), .s_axi_wstrb(dma_axi_wstrb),
+        .s_axi_wvalid(dma_axi_wvalid), .s_axi_wready(dma_axi_wready),
+        .s_axi_bresp(dma_axi_bresp), .s_axi_bvalid(dma_axi_bvalid),
+        .s_axi_bready(dma_axi_bready),
+        .s_axi_araddr(dma_axi_araddr), .s_axi_arvalid(dma_axi_arvalid),
+        .s_axi_arready(dma_axi_arready),
+        .s_axi_rdata(dma_axi_rdata), .s_axi_rresp(dma_axi_rresp),
+        .s_axi_rvalid(dma_axi_rvalid), .s_axi_rready(dma_axi_rready),
+        .ui_clk(ddr_ui_clk), .ui_clk_sync_rst(ddr_ui_clk_sync_rst),
+        .p_valid(dma_ddr_p_valid), .p_ready(dma_ddr_p_ready),
+        .p_write(dma_ddr_p_write), .p_line(dma_ddr_p_line),
+        .p_wdata(dma_ddr_p_wdata), .p_wmask(dma_ddr_p_wmask),
+        .p_rsp_valid(ddr_rsp_valid[1]), .p_rsp_data(ddr_rsp_data)
+    );
+    assign dma_ddr_p_ready = ddr_req_ready[1];
+
+    // Shared DDR3 request fabric: CPU on port 0, matrix DMA on port 1.
     ddr3_arbiter #(.NPORTS(2), .MAX_RD(32)) ddr_fabric (
         .clk(ddr_ui_clk), .rst(ddr_ui_clk_sync_rst),
         .calib_done(ddr_init_calib_complete),
-        .req_valid({1'b0, cpu_ddr_p_valid}),
+        .req_valid({dma_ddr_p_valid, cpu_ddr_p_valid}),
         .req_ready(ddr_req_ready),
-        .req_write({1'b0, cpu_ddr_p_write}),
-        .req_line({24'd0, cpu_ddr_p_line}),
-        .req_wdata({128'd0, cpu_ddr_p_wdata}),
-        .req_wmask({16'hFFFF, cpu_ddr_p_wmask}),
+        .req_write({dma_ddr_p_write, cpu_ddr_p_write}),
+        .req_line({dma_ddr_p_line, cpu_ddr_p_line}),
+        .req_wdata({dma_ddr_p_wdata, cpu_ddr_p_wdata}),
+        .req_wmask({dma_ddr_p_wmask, cpu_ddr_p_wmask}),
         .rsp_valid(ddr_rsp_valid), .rsp_data(ddr_rsp_data),
         .app_addr(ddr_app_addr), .app_cmd(ddr_app_cmd), .app_en(ddr_app_en),
         .app_wdf_data(ddr_app_wdf_data), .app_wdf_end(ddr_app_wdf_end),
@@ -226,16 +270,21 @@ module soc_top (
     // -----------------------------------------------------------
     wire sel_ml_accel = apb_psel & (apb_paddr[11:8] == 4'h0);
     wire sel_uart     = apb_psel & (apb_paddr[11:8] == 4'h1);
-    
+    wire sel_ml_dma   = apb_psel & (apb_paddr[11:8] == 4'h2);
+
     wire [31:0] prdata_ml_accel;
     wire [31:0] prdata_uart;
-    
+    wire [31:0] prdata_ml_dma;
+
     wire pready_ml_accel;
     wire pready_uart;
-    
-    // Mux both the Data AND the Ready signals back to the CPU!
-    assign apb_prdata = sel_uart ? prdata_uart : prdata_ml_accel;
-    assign apb_pready = sel_uart ? pready_uart : pready_ml_accel;
+    wire pready_ml_dma;
+
+    // APB read-data and ready mux for the accelerator, UART and DMA.
+    assign apb_prdata = sel_uart ? prdata_uart :
+                        (sel_ml_dma ? prdata_ml_dma : prdata_ml_accel);
+    assign apb_pready = sel_uart ? pready_uart :
+                        (sel_ml_dma ? pready_ml_dma : pready_ml_accel);
 
     // -----------------------------------------------------------
     // Peripheral Instantiations
@@ -250,8 +299,49 @@ module soc_top (
         .penable (apb_penable),
         .pwrite  (apb_pwrite), 
         .pwdata  (apb_pwdata), 
-        .prdata  (prdata_ml_accel), 
-        .pready  (pready_ml_accel) // <--- PLUGGED BACK IN!
+        .prdata  (prdata_ml_accel),
+        .pready  (pready_ml_accel),
+        .dma_a_we(dma_accel_a_we),
+        .dma_a_addr(dma_accel_a_addr),
+        .dma_a_data(dma_accel_a_data),
+        .dma_b_we(dma_accel_b_we),
+        .dma_b_addr(dma_accel_b_addr),
+        .dma_b_data(dma_accel_b_data),
+        .dma_start(dma_accel_start),
+        .dma_done(dma_accel_done),
+        .dma_busy(dma_accel_busy),
+        .dma_c_addr(dma_accel_c_addr),
+        .dma_c_data(dma_accel_c_data)
+    );
+
+    // DDR3 matrix DMA control and data mover (APB region 0x2).
+    ml_ddr3_dma matrix_dma (
+        .pclk(clk), .presetn(rstn),
+        .paddr(apb_paddr[7:0]), .psel(sel_ml_dma),
+        .penable(apb_penable), .pwrite(apb_pwrite), .pwdata(apb_pwdata),
+        .prdata(prdata_ml_dma), .pready(pready_ml_dma),
+
+        .accel_a_we(dma_accel_a_we),
+        .accel_a_addr(dma_accel_a_addr),
+        .accel_a_data(dma_accel_a_data),
+        .accel_b_we(dma_accel_b_we),
+        .accel_b_addr(dma_accel_b_addr),
+        .accel_b_data(dma_accel_b_data),
+        .accel_start(dma_accel_start),
+        .accel_done(dma_accel_done),
+        .accel_c_addr(dma_accel_c_addr),
+        .accel_c_data(dma_accel_c_data),
+
+        .m_axi_awaddr(dma_axi_awaddr), .m_axi_awvalid(dma_axi_awvalid),
+        .m_axi_awready(dma_axi_awready),
+        .m_axi_wdata(dma_axi_wdata), .m_axi_wstrb(dma_axi_wstrb),
+        .m_axi_wvalid(dma_axi_wvalid), .m_axi_wready(dma_axi_wready),
+        .m_axi_bresp(dma_axi_bresp), .m_axi_bvalid(dma_axi_bvalid),
+        .m_axi_bready(dma_axi_bready),
+        .m_axi_araddr(dma_axi_araddr), .m_axi_arvalid(dma_axi_arvalid),
+        .m_axi_arready(dma_axi_arready),
+        .m_axi_rdata(dma_axi_rdata), .m_axi_rresp(dma_axi_rresp),
+        .m_axi_rvalid(dma_axi_rvalid), .m_axi_rready(dma_axi_rready)
     );
 
     // The UART
