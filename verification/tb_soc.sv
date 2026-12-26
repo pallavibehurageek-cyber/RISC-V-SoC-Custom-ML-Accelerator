@@ -65,6 +65,9 @@ module tb_soc;
         .ddr_app_wdf_rdy(ddr_app_wdf_rdy)
     );
 
+    integer result_index;
+    integer result_errors = 0;
+
     // 100 MHz CPU clock.
     always #5 clk = ~clk;
 
@@ -82,15 +85,14 @@ module tb_soc;
 
         // Check the sixteen DDR3 result words from the firmware's A=1.0,
         // B=2.0 test: each 4-term dot product is 0x00000800 in raw Q8.8.
-        begin : CHECK_DMA_OUTPUTS
-            integer result_index;
-            for (result_index = 0; result_index < 16; result_index = result_index + 1) begin
-                if (ddr_model.mem_data[2 + (result_index / 4)]
-                    [(result_index % 4)*32 +: 32] !== 32'h0000_0800)
-                    $display("DDR3 result mismatch at C[%0d]: %h",
-                             result_index,
-                             ddr_model.mem_data[2 + (result_index / 4)]
-                             [(result_index % 4)*32 +: 32]);
+        for (result_index = 0; result_index < 16; result_index = result_index + 1) begin
+            if (ddr_model.mem_data[2 + (result_index / 4)]
+                [(result_index % 4)*32 +: 32] !== 32'h0000_0800) begin
+                result_errors = result_errors + 1;
+                $display("DDR3 result mismatch at C[%0d]: %h (expected 00000800)",
+                         result_index,
+                         ddr_model.mem_data[2 + (result_index / 4)]
+                         [(result_index % 4)*32 +: 32]);
             end
         end
 
@@ -99,6 +101,12 @@ module tb_soc;
             $display("DDR MIG model: no protocol/model errors");
         else
             $display("DDR MIG model reported %0d errors", ddr_model.error_count);
+
+        if ((result_errors == 0) && (ddr_model.error_count == 0))
+            $display("=== SOC DDR3 DMA TEST PASSED ===");
+        else
+            $display("=== SOC DDR3 DMA TEST FAILED: result errors=%0d MIG errors=%0d ===",
+                     result_errors, ddr_model.error_count);
         $finish;
     end
 
