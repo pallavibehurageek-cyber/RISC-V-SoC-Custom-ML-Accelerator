@@ -1,4 +1,4 @@
-# RISC-V Advanced Microarchitecture Systems
+# StrataSilicon: RISC-V Advanced Microarchitecture Systems
 
 **RTL design, integration and verification of RISC-V processor architectures, memory-mapped SoCs and hardware acceleration engines.**
 
