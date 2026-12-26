@@ -150,6 +150,20 @@ The SoC contains 8 KB of BRAM used for:
 
 The memory is therefore shared by the bare-metal firmware environment and processor execution system.
 
+### External DDR3 memory path
+
+The SoC now includes a separate AXI4-Lite path for an external DDR3 memory controller:
+
+- The CPU accesses the DDR3 window at `0x1000_0000–0x1FFF_FFFF`.
+- `axi_ddr3_adapter.v` converts 32-bit AXI4-Lite reads/writes into 128-bit DDR3 BL8 line requests and maps the four byte strobes into the MIG write mask.
+- A toggle-based clock-domain crossing transfers requests between the CPU clock and the MIG `ui_clk`.
+- `ddr3_arbiter.v` arbitrates requests before the MIG native application interface, tracks outstanding reads and routes returned data using response tags.
+- Arbiter port 0 is connected to the CPU adapter. Port 1 is reserved for a future accelerator DMA master and is currently inactive.
+
+The SoC exposes the MIG user-side interface as top-level ports. The board-specific MIG IP configuration, DDR3 physical pin constraints and hardware validation are intentionally not included until a supported FPGA board is selected. No DDR3 bandwidth or timing result is claimed at this stage.
+
+Simulation assets are located in `verification/ddr3/`: a behavioral MIG model, arbiter and AXI-adapter testbenches, and Vivado XSim runner scripts. These tests are provided for verification and still need to be run in a Vivado simulation environment.
+
 ---
 
 🗺️ Memory-Mapped Peripheral Interface
