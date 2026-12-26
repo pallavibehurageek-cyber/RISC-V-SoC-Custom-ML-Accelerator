@@ -1,7 +1,7 @@
-\`timescale 1ps / 1ps
-\`ifndef DDR3_ARB_TB_SEED
-\`define DDR3_ARB_TB_SEED 1
-\`endif
+`timescale 1ps / 1ps
+`ifndef DDR3_ARB_TB_SEED
+`define DDR3_ARB_TB_SEED 1
+`endif
 
 module tb_ddr3_arbiter;
 
@@ -44,7 +44,7 @@ module tb_ddr3_arbiter;
     reg [127:0] expected_1 [0:255];
 
     mig_ui_model #(
-        .SEED(\`DDR3_ARB_TB_SEED),
+        .SEED(`DDR3_ARB_TB_SEED),
         .RDY_PCT(72),
         .WDF_PCT(78),
         .LAT_MIN(10),
@@ -201,7 +201,7 @@ module tb_ddr3_arbiter;
     reg [127:0] updated_expected;
 
     initial begin
-        $display("=== DDR3 arbiter verification: seed %0d ===", \`DDR3_ARB_TB_SEED);
+        $display("=== DDR3 arbiter verification: seed %0d ===", `DDR3_ARB_TB_SEED);
         wait (calib_done === 1'b1);
         repeat (4) @(posedge ui_clk);
 
