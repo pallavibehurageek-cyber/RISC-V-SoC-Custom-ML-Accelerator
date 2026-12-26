@@ -81,7 +81,7 @@ module tb_soc;
 
         // Allow the bare-metal DDR3 DMA demo and its UART result dump to
         // complete at 115200 baud (the test uses a 100 MHz CPU clock).
-        #20000000;
+        #30000000;
 
         // Check the sixteen DDR3 result words from the firmware's A=1.0,
         // B=2.0 test: each 4-term dot product is 0x00000800 in raw Q8.8.
