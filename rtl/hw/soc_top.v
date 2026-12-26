@@ -7,7 +7,24 @@
 module soc_top (
     input wire clk,
     input wire rstn,
-    output wire uart_tx_out
+    output wire uart_tx_out,
+
+    // External MIG user interface. Board-specific MIG generation stays outside
+    // this board-independent SoC module.
+    input  wire         ddr_ui_clk,
+    input  wire         ddr_ui_clk_sync_rst,
+    input  wire         ddr_init_calib_complete,
+    output wire [27:0]  ddr_app_addr,
+    output wire [2:0]   ddr_app_cmd,
+    output wire         ddr_app_en,
+    output wire [127:0] ddr_app_wdf_data,
+    output wire         ddr_app_wdf_end,
+    output wire [15:0]  ddr_app_wdf_mask,
+    output wire         ddr_app_wdf_wren,
+    input  wire [127:0] ddr_app_rd_data,
+    input  wire         ddr_app_rd_data_valid,
+    input  wire         ddr_app_rdy,
+    input  wire         ddr_app_wdf_rdy
 );
 
     // =========================================================================
@@ -37,6 +54,20 @@ module soc_top (
     wire [31:0] br_araddr;   wire br_arvalid;   wire br_arready;
     wire [31:0] br_rdata;    wire [1:0] br_rresp;   wire br_rvalid;   wire br_rready;
 
+    // DDR3 AXI4-Lite slave response/handshake wires.
+    wire ddr_awready, ddr_wready, ddr_arready;
+    wire [1:0] ddr_bresp, ddr_rresp;
+    wire ddr_bvalid, ddr_bready, ddr_rvalid, ddr_rready;
+    wire [31:0] ddr_rdata;
+
+    // CPU adapter is arbiter port 0. Port 1 is reserved for the accelerator
+    // DMA that will be added after the CPU memory path is verified.
+    wire cpu_ddr_p_valid, cpu_ddr_p_ready, cpu_ddr_p_write;
+    wire [23:0] cpu_ddr_p_line;
+    wire [127:0] cpu_ddr_p_wdata, ddr_rsp_data;
+    wire [15:0] cpu_ddr_p_wmask;
+    wire [1:0] ddr_req_ready, ddr_rsp_valid;
+
     // =========================================================================
     // 4. THE TRAFFIC COP (Address Decoder & Interconnect)
     // =========================================================================
@@ -44,9 +75,11 @@ module soc_top (
     // Step A: Look at the top 4 bits (the "Zip Code") of the address
     // 0x0... goes to BRAM. 0x4... or 0x5... goes to Bridge.
     wire aw_is_bram   = (cpu_awaddr[31:28] == 4'h0);
+    wire aw_is_ddr    = (cpu_awaddr[31:28] == 4'h1);
     wire aw_is_bridge = (cpu_awaddr[31:28] == 4'h4) || (cpu_awaddr[31:28] == 4'h5);
-    
+
     wire ar_is_bram   = (cpu_araddr[31:28] == 4'h0);
+    wire ar_is_ddr    = (cpu_araddr[31:28] == 4'h1);
     wire ar_is_bridge = (cpu_araddr[31:28] == 4'h4) || (cpu_araddr[31:28] == 4'h5);
 
     // Step B: Route CPU Outputs to Slaves based on Zip Code
@@ -71,21 +104,32 @@ module soc_top (
 
     // Step C: Route Slave Outputs back to CPU (The MUXes)
     // If BRAM is talking, connect BRAM. If Bridge is talking, connect Bridge.
-    assign cpu_awready = aw_is_bram ? bram_awready : (aw_is_bridge ? br_awready : 1'b1);
-    assign cpu_wready  = aw_is_bram ? bram_wready  : (aw_is_bridge ? br_wready  : 1'b1);
-    
-    // For Responses, we look at who is sending a VALID response
-    assign cpu_bvalid  = bram_bvalid | br_bvalid;
-    assign cpu_bresp   = bram_bvalid ? bram_bresp : br_bresp;
+    assign cpu_awready = aw_is_bram ? bram_awready :
+                         (aw_is_ddr ? ddr_awready :
+                         (aw_is_bridge ? br_awready : 1'b1));
+    assign cpu_wready  = aw_is_bram ? bram_wready :
+                         (aw_is_ddr ? ddr_wready :
+                         (aw_is_bridge ? br_wready : 1'b1));
+
+    // Only one target is selected for each CPU transaction.
+    assign cpu_bvalid  = bram_bvalid | ddr_bvalid | br_bvalid;
+    assign cpu_bresp   = bram_bvalid ? bram_bresp :
+                         (ddr_bvalid ? ddr_bresp : br_bresp);
     assign bram_bready = cpu_bready;
+    assign ddr_bready  = cpu_bready;
     assign br_bready   = cpu_bready;
 
-    assign cpu_arready = ar_is_bram ? bram_arready : (ar_is_bridge ? br_arready : 1'b1);
-    
-    assign cpu_rvalid  = bram_rvalid | br_rvalid;
-    assign cpu_rdata   = bram_rvalid ? bram_rdata : br_rdata;
-    assign cpu_rresp   = bram_rvalid ? bram_rresp : br_rresp;
+    assign cpu_arready = ar_is_bram ? bram_arready :
+                         (ar_is_ddr ? ddr_arready :
+                         (ar_is_bridge ? br_arready : 1'b1));
+
+    assign cpu_rvalid  = bram_rvalid | ddr_rvalid | br_rvalid;
+    assign cpu_rdata   = bram_rvalid ? bram_rdata :
+                         (ddr_rvalid ? ddr_rdata : br_rdata);
+    assign cpu_rresp   = bram_rvalid ? bram_rresp :
+                         (ddr_rvalid ? ddr_rresp : br_rresp);
     assign bram_rready = cpu_rready;
+    assign ddr_rready  = cpu_rready;
     assign br_rready   = cpu_rready;
 
 
@@ -110,6 +154,46 @@ module soc_top (
         // FIXED: Removed .mem_axi_rresp(cpu_rresp) for the same reason
         .mem_axi_rdata(cpu_rdata),     .mem_axi_rvalid(cpu_rvalid), .mem_axi_rready(cpu_rready) 
     );
+
+    // CPU access to the external DDR3 window (0x1000_0000-0x1FFF_FFFF).
+    axi_ddr3_adapter #(.DDR3_BASE(32'h1000_0000)) cpu_ddr_adapter (
+        .aclk(clk), .aresetn(rstn),
+        .s_axi_awaddr(cpu_awaddr), .s_axi_awvalid(cpu_awvalid & aw_is_ddr),
+        .s_axi_awready(ddr_awready),
+        .s_axi_wdata(cpu_wdata), .s_axi_wstrb(cpu_wstrb),
+        .s_axi_wvalid(cpu_wvalid & aw_is_ddr), .s_axi_wready(ddr_wready),
+        .s_axi_bresp(ddr_bresp), .s_axi_bvalid(ddr_bvalid),
+        .s_axi_bready(ddr_bready),
+        .s_axi_araddr(cpu_araddr), .s_axi_arvalid(cpu_arvalid & ar_is_ddr),
+        .s_axi_arready(ddr_arready),
+        .s_axi_rdata(ddr_rdata), .s_axi_rresp(ddr_rresp),
+        .s_axi_rvalid(ddr_rvalid), .s_axi_rready(ddr_rready),
+        .ui_clk(ddr_ui_clk), .ui_clk_sync_rst(ddr_ui_clk_sync_rst),
+        .p_valid(cpu_ddr_p_valid), .p_ready(cpu_ddr_p_ready),
+        .p_write(cpu_ddr_p_write), .p_line(cpu_ddr_p_line),
+        .p_wdata(cpu_ddr_p_wdata), .p_wmask(cpu_ddr_p_wmask),
+        .p_rsp_valid(ddr_rsp_valid[0]), .p_rsp_data(ddr_rsp_data)
+    );
+
+    // Shared DDR3 request fabric. Port 0 carries CPU traffic; port 1 remains
+    // inactive until an accelerator DMA master is added.
+    ddr3_arbiter #(.NPORTS(2), .MAX_RD(32)) ddr_fabric (
+        .clk(ddr_ui_clk), .rst(ddr_ui_clk_sync_rst),
+        .calib_done(ddr_init_calib_complete),
+        .req_valid({1'b0, cpu_ddr_p_valid}),
+        .req_ready(ddr_req_ready),
+        .req_write({1'b0, cpu_ddr_p_write}),
+        .req_line({24'd0, cpu_ddr_p_line}),
+        .req_wdata({128'd0, cpu_ddr_p_wdata}),
+        .req_wmask({16'hFFFF, cpu_ddr_p_wmask}),
+        .rsp_valid(ddr_rsp_valid), .rsp_data(ddr_rsp_data),
+        .app_addr(ddr_app_addr), .app_cmd(ddr_app_cmd), .app_en(ddr_app_en),
+        .app_wdf_data(ddr_app_wdf_data), .app_wdf_end(ddr_app_wdf_end),
+        .app_wdf_mask(ddr_app_wdf_mask), .app_wdf_wren(ddr_app_wdf_wren),
+        .app_rd_data(ddr_app_rd_data), .app_rd_data_valid(ddr_app_rd_data_valid),
+        .app_rdy(ddr_app_rdy), .app_wdf_rdy(ddr_app_wdf_rdy)
+    );
+    assign cpu_ddr_p_ready = ddr_req_ready[0];
 
     // The BRAM (Memory)
     axi_bram #(.RAM_SIZE(8192), .INIT_FILE("firmware.hex")) mem (
