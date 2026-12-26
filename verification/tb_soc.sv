@@ -1,35 +1,89 @@
-`timescale 1ns / 1ps
+timescale 1ns / 1ps
 
 module tb_soc;
 
     reg clk;
     reg rstn;
+    wire uart_tx_out;
 
-    // Instantiate the Motherboard
-    soc_top uut (
-        .clk(clk),
-        .rstn(rstn)
+    // Behavioral MIG model supplies a DDR3 ui_clk and native application
+    // interface so the complete SoC can elaborate without a board-specific MIG.
+    wire         ddr_ui_clk;
+    wire         ddr_ui_clk_sync_rst;
+    wire         ddr_init_calib_complete;
+    wire [27:0]  ddr_app_addr;
+    wire [2:0]   ddr_app_cmd;
+    wire         ddr_app_en;
+    wire [127:0] ddr_app_wdf_data;
+    wire         ddr_app_wdf_end;
+    wire [15:0]  ddr_app_wdf_mask;
+    wire         ddr_app_wdf_wren;
+    wire [127:0] ddr_app_rd_data;
+    wire         ddr_app_rd_data_valid;
+    wire         ddr_app_rdy;
+    wire         ddr_app_wdf_rdy;
+
+    mig_ui_model #(
+        .SEED(17),
+        .RDY_PCT(75),
+        .WDF_PCT(80)
+    ) ddr_model (
+        .ui_clk(ddr_ui_clk),
+        .ui_clk_sync_rst(ddr_ui_clk_sync_rst),
+        .init_calib_complete(ddr_init_calib_complete),
+        .app_addr(ddr_app_addr),
+        .app_cmd(ddr_app_cmd),
+        .app_en(ddr_app_en),
+        .app_wdf_data(ddr_app_wdf_data),
+        .app_wdf_end(ddr_app_wdf_end),
+        .app_wdf_mask(ddr_app_wdf_mask),
+        .app_wdf_wren(ddr_app_wdf_wren),
+        .app_rd_data(ddr_app_rd_data),
+        .app_rd_data_valid(ddr_app_rd_data_valid),
+        .app_rdy(ddr_app_rdy),
+        .app_wdf_rdy(ddr_app_wdf_rdy)
     );
 
-    // 100 MHz Clock
+    soc_top uut (
+        .clk(clk),
+        .rstn(rstn),
+        .uart_tx_out(uart_tx_out),
+
+        .ddr_ui_clk(ddr_ui_clk),
+        .ddr_ui_clk_sync_rst(ddr_ui_clk_sync_rst),
+        .ddr_init_calib_complete(ddr_init_calib_complete),
+        .ddr_app_addr(ddr_app_addr),
+        .ddr_app_cmd(ddr_app_cmd),
+        .ddr_app_en(ddr_app_en),
+        .ddr_app_wdf_data(ddr_app_wdf_data),
+        .ddr_app_wdf_end(ddr_app_wdf_end),
+        .ddr_app_wdf_mask(ddr_app_wdf_mask),
+        .ddr_app_wdf_wren(ddr_app_wdf_wren),
+        .ddr_app_rd_data(ddr_app_rd_data),
+        .ddr_app_rd_data_valid(ddr_app_rd_data_valid),
+        .ddr_app_rdy(ddr_app_rdy),
+        .ddr_app_wdf_rdy(ddr_app_wdf_rdy)
+    );
+
+    // 100 MHz CPU clock.
     always #5 clk = ~clk;
 
     initial begin
-        // Initialize
         clk = 0;
         rstn = 0;
 
-        $display("\n--- [Time %0t] Holding CPU in Reset ---", $time);
-        
-        // Wait 50ns, then release reset to wake up the CPU
+        $display("\n--- Holding CPU in reset ---");
         #50 rstn = 1;
-        $display("--- [Time %0t] CPU Waking Up! ---", $time);
+        $display("--- CPU reset released ---");
 
-        // Let the CPU run for a while. 
-        // It needs time to fetch instructions from BRAM over AXI and execute them.
+        // Existing boot/BRAM/peripheral smoke test.
         #2000000;
 
-        $display("\n--- [Time %0t] Simulation Finished ---", $time);
+        $display("\n--- SoC simulation finished ---");
+        if (ddr_model.error_count == 0)
+            $display("DDR MIG model: no protocol/model errors");
+        else
+            $display("DDR MIG model reported %0d errors", ddr_model.error_count);
         $finish;
     end
 
