@@ -23,7 +23,7 @@
 // descriptor engine. It specifically moves one 4x4 matrix-multiply operation
 // through the accelerator that is already instantiated by this SoC.
 // -----------------------------------------------------------------------------
-\`timescale 1ns / 1ps
+`timescale 1ns / 1ps
 
 module ml_ddr3_dma #(
     parameter [31:0] DDR3_BASE = 32'h1000_0000
