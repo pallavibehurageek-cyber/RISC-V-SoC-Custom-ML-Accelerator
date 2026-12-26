@@ -24,6 +24,6 @@ command -v "${CROSS}-objcopy" >/dev/null 2>&1 || {
     "$HERE/start.S" "$HERE/main.c" \
     -o "$HERE/firmware.elf"
 
-"${CROSS}-objcopy" -O verilog "$HERE/firmware.elf" "$HERE/firmware.hex"
+"${CROSS}-objcopy" -O verilog --verilog-data-width=4 "$HERE/firmware.elf" "$HERE/firmware.hex"
 
 echo "Built $HERE/firmware.hex"
